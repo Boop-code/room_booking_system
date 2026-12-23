@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS categories (
 CREATE TABLE IF NOT EXISTS rooms (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
-    room_number VARCHAR(30) NOT NULL UNIQUE,
+    room_number VARCHAR(30) NOT NULL,
     category_id BIGINT NOT NULL,
     capacity INTEGER NOT NULL,
     description TEXT,
@@ -116,6 +116,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 -- 6. Индексы для ускорения запросов
+
+-- Номер уникален только среди активных помещений: после деактивации
+-- его можно использовать снова (см. migrations/001).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_rooms_active_room_number
+    ON rooms (room_number)
+    WHERE is_active;
 
 CREATE INDEX IF NOT EXISTS idx_rooms_category
     ON rooms(category_id);

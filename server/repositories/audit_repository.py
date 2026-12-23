@@ -2,12 +2,49 @@ from datetime import datetime
 from typing import Any
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from server.database.connection import get_connection
 
 
 class AuditRepository:
-    """Репозиторий для чтения журнала действий."""
+    """Репозиторий для чтения и записи журнала действий."""
+
+    def add_entry(
+        self,
+        user_id: int | None,
+        action: str,
+        details: dict[str, Any] | None = None,
+        booking_id: int | None = None,
+    ) -> int:
+        """Добавляет запись в журнал действий."""
+
+        query = """
+            INSERT INTO audit_log (
+                user_id,
+                booking_id,
+                action,
+                details
+            )
+            VALUES (%s, %s, %s, %s)
+            RETURNING id;
+        """
+
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    query,
+                    (
+                        user_id,
+                        booking_id,
+                        action,
+                        Jsonb(details or {}),
+                    ),
+                )
+
+                row = cursor.fetchone()
+
+                return row[0]
 
     def get_entries(
         self,

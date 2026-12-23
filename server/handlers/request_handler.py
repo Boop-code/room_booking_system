@@ -1,14 +1,17 @@
+
 import logging
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 from server.database.connection import get_connection
 from server.services.auth_service import AuthService, AuthenticationError
 from server.services.audit_service import AuditService
 from server.services.booking_service import BookingService, BookingError
 from server.services.category_service import CategoryService
-from server.services.room_service import RoomService
+from server.services.room_service import RoomService, RoomError
 from server.services.statistics_service import (
     StatisticsService,
     StatisticsError,
@@ -305,6 +308,114 @@ def handle_request(request: dict[str, Any]) -> dict[str, Any]:
             return create_error_response(
                 request_id,
                 "Не удалось получить журнал действий.",
+                "DATABASE_ERROR",
+            )
+
+    # Административное управление помещениями.
+    if action in {
+        "create_room",
+        "update_room",
+        "deactivate_room",
+        "activate_room",
+    }:
+        access_error = _get_admin_access_error(request_id, data)
+        if access_error is not None:
+            return access_error
+
+        user = _get_authenticated_user(data)
+        user_id = user["user_id"]
+        room_service = RoomService()
+
+        try:
+            if action == "create_room":
+                room = room_service.create_room(
+                    name=data.get("name"),
+                    room_number=data.get("room_number"),
+                    category_id=data.get("category_id"),
+                    capacity=data.get("capacity"),
+                    description=data.get("description"),
+                    user_id=user_id,
+                )
+
+                return create_response(request_id, {
+                    "message": "Помещение успешно создано.",
+                    "room": _serialize(room),
+                })
+
+            if action == "update_room":
+                room = room_service.update_room(
+                    room_id=data.get("room_id"),
+                    name=data.get("name"),
+                    room_number=data.get("room_number"),
+                    category_id=data.get("category_id"),
+                    capacity=data.get("capacity"),
+                    description=data.get("description"),
+                    user_id=user_id,
+                )
+
+                return create_response(request_id, {
+                    "message": "Данные помещения успешно обновлены.",
+                    "room": _serialize(room),
+                })
+
+            if action == "deactivate_room":
+                room = room_service.deactivate_room(
+                    room_id=data.get("room_id"),
+                    user_id=user_id,
+                )
+
+                return create_response(request_id, {
+                    "message": "Помещение успешно деактивировано.",
+                    "room": _serialize(room),
+                })
+
+            if action == "activate_room":
+                room = room_service.activate_room(
+                    room_id=data.get("room_id"),
+                    user_id=user_id,
+                )
+
+                return create_response(request_id, {
+                    "message": "Помещение успешно активировано.",
+                    "room": _serialize(room),
+                })
+
+        except ValueError as error:
+            return create_error_response(
+                request_id,
+                str(error),
+                "INVALID_DATA",
+            )
+
+        except RoomError as error:
+            return create_error_response(
+                request_id,
+                str(error),
+                "ROOM_ERROR",
+            )
+
+        except UniqueViolation:
+            return create_error_response(
+                request_id,
+                "Активное помещение с таким номером уже существует.",
+                "ROOM_ERROR",
+            )
+
+        except ForeignKeyViolation:
+            return create_error_response(
+                request_id,
+                "Указанная категория не существует.",
+                "INVALID_DATA",
+            )
+
+        except Exception:
+            logger.exception(
+                "Ошибка административного управления помещениями: %s",
+                action,
+            )
+            return create_error_response(
+                request_id,
+                "Не удалось выполнить операцию с помещением.",
                 "DATABASE_ERROR",
             )
 

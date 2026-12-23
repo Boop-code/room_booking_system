@@ -105,7 +105,12 @@ class StatisticsRepository:
                 c.name AS category_name,
                 COUNT(b.id) FILTER (
                     WHERE b.status = 'active'
+                      AND b.end_time > CURRENT_TIMESTAMP
                 ) AS active_bookings,
+                COUNT(b.id) FILTER (
+                    WHERE b.status = 'active'
+                      AND b.end_time <= CURRENT_TIMESTAMP
+                ) AS completed_bookings,
                 COUNT(b.id) FILTER (
                     WHERE b.status = 'cancelled'
                 ) AS cancelled_bookings,

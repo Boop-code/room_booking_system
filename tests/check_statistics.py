@@ -216,6 +216,7 @@ def main():
         "category_id",
         "category_name",
         "active_bookings",
+        "completed_bookings",
         "cancelled_bookings",
         "total_bookings",
     }
@@ -228,10 +229,12 @@ def main():
     check(
         all(
             category["total_bookings"]
-            == category["active_bookings"] + category["cancelled_bookings"]
+            == category["active_bookings"]
+            + category["completed_bookings"]
+            + category["cancelled_bookings"]
             for category in categories
         ),
-        "Общее количество бронирований соответствует сумме активных и отменённых",
+        "Общее количество бронирований равно сумме активных, завершённых и отменённых",
     )
 
     # 4. Проверка популярных часов.
